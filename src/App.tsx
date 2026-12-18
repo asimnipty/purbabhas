@@ -1,5 +1,6 @@
 import {useEffect, useState, type FormEvent} from 'react';
 import {ArrowRight, Bookmark, Clock, Home, Search, X} from 'lucide-react';
+import {buildPortalPayload, filterArticlesList} from './data/newsData';
 import type {NewsArticle, NewsCategoryId, PortalResponse} from './types/news';
 import {EditorialVisual} from './components/EditorialVisual';
 import {ArticleDetailView} from './components/ArticleDetailView';
@@ -125,16 +126,18 @@ export default function App() {
   }, [bookmarks]);
 
   useEffect(() => {
-    fetch('/api/portal')
+    fetch('./api/portal')
       .then((res) => {
-        if (!res.ok) throw new Error('সংবাদ লোড করা যায়নি');
+        if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+          throw new Error('static-fallback');
+        }
         return res.json();
       })
       .then((data: PortalResponse) => {
         setPortal(data);
       })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'সংযোগ ব্যর্থ হয়েছে');
+      .catch(() => {
+        setPortal(buildPortalPayload());
       })
       .finally(() => setLoading(false));
   }, []);
@@ -151,13 +154,18 @@ export default function App() {
     if (activeCategory !== 'home') params.set('category', activeCategory);
     if (submittedQuery) params.set('q', submittedQuery);
 
-    fetch(`/api/articles?${params.toString()}`)
-      .then((res) => res.json())
+    fetch(`./api/articles?${params.toString()}`)
+      .then((res) => {
+        if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+          throw new Error('static-fallback');
+        }
+        return res.json();
+      })
       .then((data) => {
         if (active) setFilteredArticles(data.articles || []);
       })
       .catch(() => {
-        if (active) setFilteredArticles([]);
+        if (active) setFilteredArticles(filterArticlesList(activeCategory, submittedQuery));
       })
       .finally(() => {
         if (active) setFiltering(false);
@@ -225,7 +233,7 @@ export default function App() {
           >
             <div className="flex h-14 w-48 items-center justify-center overflow-hidden sm:h-16 sm:w-56">
               <img
-                src="/assets/aistudio/image_f59e31b4.png"
+                src="./assets/aistudio/image_f59e31b4.png"
                 alt="পূর্বাভাস — দেশ ও বিশ্ব বৃত্তান্ত মুহূর্তে মুহূর্তে"
                 referrerPolicy="no-referrer"
                 className="h-auto w-full scale-[1.24] object-contain"
@@ -700,7 +708,7 @@ export default function App() {
           >
             <div className="flex h-12 w-44 items-center justify-center overflow-hidden rounded bg-white px-2">
               <img
-                src="/assets/aistudio/image_f59e31b4.png"
+                src="./assets/aistudio/image_f59e31b4.png"
                 alt="পূর্বাভাস লোগো"
                 referrerPolicy="no-referrer"
                 className="h-auto w-full scale-[1.2] object-contain"

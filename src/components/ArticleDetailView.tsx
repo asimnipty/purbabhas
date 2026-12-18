@@ -1,7 +1,10 @@
 import {useEffect, useState, type FormEvent} from 'react';
 import {ArrowLeft, Bookmark, Check, Clock, MessageSquare, Share2} from 'lucide-react';
+import {DEFAULT_COMMENTS, findArticleWithRelated} from '../data/newsData';
 import type {ArticleComment, NewsArticle} from '../types/news';
 import {EditorialVisual} from './EditorialVisual';
+
+const COMMENTS_STORAGE_PREFIX = 'purbabhas_comments_v1_';
 
 interface ArticleDetailViewProps {
   articleId: string;
@@ -36,9 +39,11 @@ export function ArticleDetailView({
     setLoading(true);
     setError(null);
 
-    fetch(`/api/articles/${encodeURIComponent(articleId)}`)
+    fetch(`./api/articles/${encodeURIComponent(articleId)}`)
       .then((res) => {
-        if (!res.ok) throw new Error('সংবাদটি লোড করা যায়নি।');
+        if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+          throw new Error('static-fallback');
+        }
         return res.json();
       })
       .then((data) => {
@@ -47,9 +52,23 @@ export function ArticleDetailView({
         setRelated(data.related || []);
         setComments(data.comments || []);
       })
-      .catch((err) => {
+      .catch(() => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'ত্রুটি ঘটেছে।');
+        const found = findArticleWithRelated(articleId);
+        if (!found) {
+          setError('সংবাদটি পাওয়া যায়নি।');
+          return;
+        }
+        setArticle(found.article);
+        setRelated(found.related);
+        try {
+          const savedRaw = localStorage.getItem(`${COMMENTS_STORAGE_PREFIX}${found.article.id}`);
+          setComments(
+            savedRaw ? (JSON.parse(savedRaw) as ArticleComment[]) : DEFAULT_COMMENTS[found.article.id] || []
+          );
+        } catch {
+          setComments(DEFAULT_COMMENTS[found.article.id] || []);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -81,20 +100,34 @@ export function ArticleDetailView({
 
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/articles/${encodeURIComponent(article.id)}/comments`, {
+      const res = await fetch(`./api/articles/${encodeURIComponent(article.id)}/comments`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({author, text}),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'মন্তব্য জমা দেওয়া যায়নি।');
+      if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('static-fallback');
       }
+      const data = await res.json();
       setComments(data.comments || []);
       setAuthorInput('');
       setCommentInput('');
-    } catch (err) {
-      setCommentError(err instanceof Error ? err.message : 'মন্তব্য জমা দেওয়া যায়নি।');
+    } catch {
+      const nextComment: ArticleComment = {
+        id: `c-${Date.now()}`,
+        author,
+        text,
+        createdAt: 'এইমাত্র',
+      };
+      const updated = [nextComment, ...comments];
+      setComments(updated);
+      try {
+        localStorage.setItem(`${COMMENTS_STORAGE_PREFIX}${article.id}`, JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      setAuthorInput('');
+      setCommentInput('');
     } finally {
       setSubmitting(false);
     }
