@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Noto Serif Bengali', Georgia, serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f4f6f9;
+    color: #111827;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+}
+
+.article-drop-cap::first-letter {
+  font-family: var(--font-serif);
+  font-size: 3rem;
+  font-weight: 700;
+  float: left;
+  line-height: 0.9;
+  margin-right: 0.65rem;
+  margin-top: 0.25rem;
+  color: #0b3b68;
+}

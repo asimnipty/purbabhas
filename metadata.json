@@ -1,0 +1,6 @@
+{
+  "name": "পূর্বাভাস | Purbabhas News Portal",
+  "description": "পূর্বাভাস — দেশ ও বিশ্ব বৃত্তান্ত মুহূর্তে মুহূর্তে। বাংলাদেশের আধুনিক অনলাইন সংবাদ পোর্টাল।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
