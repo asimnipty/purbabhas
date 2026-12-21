@@ -6,6 +6,7 @@ import {EditorialVisual} from './components/EditorialVisual';
 import {ArticleDetailView} from './components/ArticleDetailView';
 import {VideoBulletinModal} from './components/VideoBulletinModal';
 import {InfoModal, type InfoModalType} from './components/InfoModal';
+import {AdminPanel} from './components/AdminPanel';
 
 const NAV_ITEMS: {id: NewsCategoryId; label: string}[] = [
   {id: 'home', label: 'প্রচ্ছদ'},
@@ -105,6 +106,9 @@ export default function App() {
   const [filtering, setFiltering] = useState(false);
 
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
+  const [showAdmin, setShowAdmin] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.location.hash === '#admin' : false
+  );
   const [videoArticle, setVideoArticle] = useState<NewsArticle | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
 
@@ -125,7 +129,7 @@ export default function App() {
     }
   }, [bookmarks]);
 
-  useEffect(() => {
+  const fetchPortalData = () => {
     fetch('./api/portal')
       .then((res) => {
         if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
@@ -135,11 +139,29 @@ export default function App() {
       })
       .then((data: PortalResponse) => {
         setPortal(data);
+        setError(null);
       })
       .catch(() => {
         setPortal(buildPortalPayload());
       })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchPortalData();
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash === '#admin') {
+        setSelectedArticleId(null);
+        setShowAdmin(true);
+      } else {
+        setShowAdmin(false);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   useEffect(() => {
@@ -177,10 +199,21 @@ export default function App() {
   }, [activeCategory, submittedQuery]);
 
   const handleSelectCategory = (cat: NewsCategoryId) => {
+    setShowAdmin(false);
+    if (window.location.hash === '#admin') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     setSelectedArticleId(null);
     setSubmittedQuery('');
     setSearchQuery('');
     setActiveCategory(cat);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  const handleOpenAdmin = () => {
+    setSelectedArticleId(null);
+    setShowAdmin(true);
+    window.location.hash = '#admin';
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
@@ -191,6 +224,7 @@ export default function App() {
       setSubmittedQuery('');
       return;
     }
+    setShowAdmin(false);
     setSelectedArticleId(null);
     setActiveCategory('home');
     setSubmittedQuery(trimmed);
@@ -339,6 +373,11 @@ export default function App() {
           <div className="rounded bg-white p-10 text-center shadow-xs">
             <p className="text-base text-red-700">{error || 'তথ্য লোড করা যায়নি।'}</p>
           </div>
+        ) : showAdmin ? (
+          <AdminPanel
+            onBack={() => handleSelectCategory('home')}
+            onDataChanged={fetchPortalData}
+          />
         ) : selectedArticleId ? (
           <ArticleDetailView
             articleId={selectedArticleId}
@@ -754,6 +793,16 @@ export default function App() {
               className="hover:text-white hover:underline"
             >
               গোপনীয়তা নীতি
+            </button>
+            <span className="text-white/35" aria-hidden="true">
+              |
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenAdmin}
+              className="hover:text-white hover:underline"
+            >
+              বার্তাকক্ষ
             </button>
           </div>
 
