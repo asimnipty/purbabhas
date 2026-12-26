@@ -312,8 +312,8 @@ export const ARTICLES: NewsArticle[] = [
   {
     id: 'latest-education-budget-allocation',
     slug: 'major-allocation-in-education-sector',
-    category: 'latest',
-    categoryLabel: 'সর্বশেষ সংবাদ',
+    category: 'education',
+    categoryLabel: 'শিক্ষা',
     subTag: 'শিক্ষা',
     title: 'শিক্ষা খাতে বড় বরাদ্দ',
     deck: 'গবেষণাগার আধুনিকায়ন, কারিগরি শিক্ষা সম্প্রসারণ এবং শিক্ষকদের প্রশিক্ষণের জন্য বিশেষ উন্নয়ন তহবিল অনুমোদন।',

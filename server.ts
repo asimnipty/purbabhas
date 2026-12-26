@@ -46,6 +46,7 @@ const CATEGORY_LABELS: Record<Exclude<NewsCategoryId, 'home'>, string> = {
   sports: 'খেলাধুলা',
   entertainment: 'বিনোদন',
   literature: 'সাহিত্য',
+  education: 'শিক্ষা',
   opinion: 'মতামত',
   video: 'ভিডিও',
   latest: 'সর্বশেষ সংবাদ',

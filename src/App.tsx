@@ -16,6 +16,7 @@ const NAV_ITEMS: {id: NewsCategoryId; label: string}[] = [
   {id: 'sports', label: 'খেলাধুলা'},
   {id: 'entertainment', label: 'বিনোদন'},
   {id: 'literature', label: 'সাহিত্য'},
+  {id: 'education', label: 'শিক্ষা'},
   {id: 'opinion', label: 'মতামত'},
 ];
 
@@ -265,12 +266,12 @@ export default function App() {
             className="flex items-center focus:outline-none"
             aria-label="পূর্বাভাস প্রচ্ছদ"
           >
-            <div className="flex h-14 w-48 items-center justify-center overflow-hidden sm:h-16 sm:w-56">
+            <div className="relative aspect-[2.12/1] h-16 overflow-hidden sm:h-[74px]">
               <img
                 src="./assets/aistudio/image_f59e31b4.png"
                 alt="পূর্বাভাস — দেশ ও বিশ্ব বৃত্তান্ত মুহূর্তে মুহূর্তে"
                 referrerPolicy="no-referrer"
-                className="h-auto w-full scale-[1.24] object-contain"
+                className="pointer-events-none absolute -left-[19.4%] -top-[101.5%] h-auto w-[139%] max-w-none select-none"
               />
             </div>
           </button>
@@ -745,13 +746,15 @@ export default function App() {
             className="flex items-center gap-3 focus:outline-none"
             aria-label="পূর্বাভাস"
           >
-            <div className="flex h-12 w-44 items-center justify-center overflow-hidden rounded bg-white px-2">
-              <img
-                src="./assets/aistudio/image_f59e31b4.png"
-                alt="পূর্বাভাস লোগো"
-                referrerPolicy="no-referrer"
-                className="h-auto w-full scale-[1.2] object-contain"
-              />
+            <div className="rounded bg-white px-2.5 py-1.5">
+              <div className="relative aspect-[2.12/1] h-12 overflow-hidden">
+                <img
+                  src="./assets/aistudio/image_f59e31b4.png"
+                  alt="পূর্বাভাস লোগো"
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none absolute -left-[19.4%] -top-[101.5%] h-auto w-[139%] max-w-none select-none"
+                />
+              </div>
             </div>
           </button>
 
