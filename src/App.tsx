@@ -96,21 +96,67 @@ function SocialLinks({size = 'md'}: {size?: 'sm' | 'md'}) {
   );
 }
 
+const VALID_CATEGORY_IDS = new Set<NewsCategoryId>([
+  'home',
+  'bangladesh',
+  'international',
+  'economy',
+  'sports',
+  'entertainment',
+  'literature',
+  'education',
+  'technology',
+  'opinion',
+  'video',
+  'latest',
+]);
+
+interface ParsedRoute {
+  showAdmin: boolean;
+  articleId: string | null;
+  category: NewsCategoryId;
+  query: string;
+}
+
+function parseRouteHash(): ParsedRoute {
+  if (typeof window === 'undefined') {
+    return {showAdmin: false, articleId: null, category: 'home', query: ''};
+  }
+  const raw = window.location.hash || '';
+  if (raw === '#admin' || raw === '#/admin') {
+    return {showAdmin: true, articleId: null, category: 'home', query: ''};
+  }
+  if (raw.startsWith('#/news/')) {
+    const id = decodeURIComponent(raw.slice('#/news/'.length)).trim();
+    if (id) return {showAdmin: false, articleId: id, category: 'home', query: ''};
+  }
+  if (raw.startsWith('#/category/')) {
+    const cat = decodeURIComponent(raw.slice('#/category/'.length)).trim() as NewsCategoryId;
+    if (VALID_CATEGORY_IDS.has(cat)) {
+      return {showAdmin: false, articleId: null, category: cat, query: ''};
+    }
+  }
+  if (raw.startsWith('#/search/')) {
+    const q = decodeURIComponent(raw.slice('#/search/'.length)).trim();
+    if (q) return {showAdmin: false, articleId: null, category: 'home', query: q};
+  }
+  return {showAdmin: false, articleId: null, category: 'home', query: ''};
+}
+
 export default function App() {
+  const initialRoute = parseRouteHash();
   const [portal, setPortal] = useState<PortalResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeCategory, setActiveCategory] = useState<NewsCategoryId>('home');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [submittedQuery, setSubmittedQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<NewsCategoryId>(initialRoute.category);
+  const [searchQuery, setSearchQuery] = useState(initialRoute.query);
+  const [submittedQuery, setSubmittedQuery] = useState(initialRoute.query);
   const [filteredArticles, setFilteredArticles] = useState<NewsArticle[]>([]);
   const [filtering, setFiltering] = useState(false);
 
-  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
-  const [showAdmin, setShowAdmin] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.location.hash === '#admin' : false
-  );
+  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(initialRoute.articleId);
+  const [showAdmin, setShowAdmin] = useState<boolean>(initialRoute.showAdmin);
   const [videoArticle, setVideoArticle] = useState<NewsArticle | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
 
@@ -155,16 +201,47 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (window.location.hash === '#admin') {
-        setSelectedArticleId(null);
-        setShowAdmin(true);
-      } else {
-        setShowAdmin(false);
-      }
+      const next = parseRouteHash();
+      setShowAdmin(next.showAdmin);
+      setSelectedArticleId(next.articleId);
+      setActiveCategory(next.category);
+      setSubmittedQuery(next.query);
+      setSearchQuery(next.query);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    const baseTitle = 'পূর্বাভাস — দেশ ও বিশ্ব বৃত্তান্ত মুহূর্তে মুহূর্তে';
+    if (showAdmin) {
+      document.title = 'বার্তাকক্ষ | পূর্বাভাস';
+      return;
+    }
+    if (selectedArticleId && portal) {
+      const found = portal.allArticles.find(
+        (a) => a.id === selectedArticleId || a.slug === selectedArticleId
+      );
+      if (found) {
+        document.title = `${found.title} | পূর্বাভাস`;
+        return;
+      }
+    }
+    if (submittedQuery) {
+      document.title = `অনুসন্ধান: ${submittedQuery} | পূর্বাভাস`;
+      return;
+    }
+    if (activeCategory !== 'home') {
+      const label =
+        NAV_ITEMS.find((n) => n.id === activeCategory)?.label ||
+        (activeCategory === 'video' ? 'ভিডিও' : activeCategory === 'latest' ? 'সর্বশেষ সংবাদ' : '');
+      if (label) {
+        document.title = `${label} | পূর্বাভাস`;
+        return;
+      }
+    }
+    document.title = baseTitle;
+  }, [showAdmin, selectedArticleId, activeCategory, submittedQuery, portal]);
 
   useEffect(() => {
     if (activeCategory === 'home' && !submittedQuery) {
@@ -202,13 +279,17 @@ export default function App() {
 
   const handleSelectCategory = (cat: NewsCategoryId) => {
     setShowAdmin(false);
-    if (window.location.hash === '#admin') {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
     setSelectedArticleId(null);
     setSubmittedQuery('');
     setSearchQuery('');
     setActiveCategory(cat);
+    if (cat === 'home') {
+      if (window.location.hash) {
+        window.history.pushState(null, '', window.location.pathname + window.location.search);
+      }
+    } else {
+      window.location.hash = `#/category/${encodeURIComponent(cat)}`;
+    }
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
@@ -223,18 +304,35 @@ export default function App() {
     e.preventDefault();
     const trimmed = searchQuery.trim();
     if (!trimmed) {
-      setSubmittedQuery('');
+      handleSelectCategory('home');
       return;
     }
     setShowAdmin(false);
     setSelectedArticleId(null);
     setActiveCategory('home');
     setSubmittedQuery(trimmed);
+    window.location.hash = `#/search/${encodeURIComponent(trimmed)}`;
   };
 
   const handleOpenArticle = (id: string) => {
+    setShowAdmin(false);
     setSelectedArticleId(id);
+    window.location.hash = `#/news/${encodeURIComponent(id)}`;
     window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  const handleCloseArticle = () => {
+    if (submittedQuery) {
+      setSelectedArticleId(null);
+      window.location.hash = `#/search/${encodeURIComponent(submittedQuery)}`;
+      return;
+    }
+    if (activeCategory !== 'home') {
+      setSelectedArticleId(null);
+      window.location.hash = `#/category/${encodeURIComponent(activeCategory)}`;
+      return;
+    }
+    handleSelectCategory('home');
   };
 
   const isBookmarked = (id: string) => bookmarks.some((b) => b.id === id);
@@ -383,7 +481,7 @@ export default function App() {
         ) : selectedArticleId ? (
           <ArticleDetailView
             articleId={selectedArticleId}
-            onBack={() => setSelectedArticleId(null)}
+            onBack={handleCloseArticle}
             onSelectArticle={handleOpenArticle}
             isBookmarked={isBookmarked}
             onToggleBookmark={toggleBookmark}
