@@ -7,6 +7,7 @@ export type NewsCategoryId =
   | 'entertainment'
   | 'literature'
   | 'education'
+  | 'technology'
   | 'opinion'
   | 'video'
   | 'latest';

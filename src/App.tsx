@@ -17,6 +17,7 @@ const NAV_ITEMS: {id: NewsCategoryId; label: string}[] = [
   {id: 'entertainment', label: 'বিনোদন'},
   {id: 'literature', label: 'সাহিত্য'},
   {id: 'education', label: 'শিক্ষা'},
+  {id: 'technology', label: 'প্রযুক্তি'},
   {id: 'opinion', label: 'মতামত'},
 ];
 
@@ -56,7 +57,7 @@ function SocialLinks({size = 'md'}: {size?: 'sm' | 'md'}) {
   return (
     <div className="flex items-center gap-1.5">
       <a
-        href="https://www.facebook.com"
+        href="https://www.facebook.com/share/1FwZegZD1L/"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Facebook"
@@ -65,7 +66,7 @@ function SocialLinks({size = 'md'}: {size?: 'sm' | 'md'}) {
         f
       </a>
       <a
-        href="https://www.youtube.com"
+        href="https://youtube.com/@purbabhasnews?si=fVdg3zyYCbgcOeQf"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="YouTube"

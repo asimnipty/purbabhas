@@ -35,6 +35,7 @@ const CATEGORY_OPTIONS: {value: Exclude<NewsCategoryId, 'home'>; label: string}[
   {value: 'entertainment', label: 'বিনোদন'},
   {value: 'literature', label: 'সাহিত্য'},
   {value: 'education', label: 'শিক্ষা'},
+  {value: 'technology', label: 'প্রযুক্তি'},
   {value: 'opinion', label: 'মতামত'},
   {value: 'video', label: 'ভিডিও'},
   {value: 'latest', label: 'সর্বশেষ সংবাদ'},
