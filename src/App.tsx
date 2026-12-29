@@ -122,6 +122,18 @@ function parseRouteHash(): ParsedRoute {
   if (typeof window === 'undefined') {
     return {showAdmin: false, articleId: null, category: 'home', query: ''};
   }
+  const pathMatch = /^\/news\/([^/]+)\/?$/.exec(window.location.pathname);
+  if (pathMatch) {
+    try {
+      const pathId = decodeURIComponent(pathMatch[1]).trim();
+      if (pathId) {
+        window.history.replaceState(null, '', `/#/news/${encodeURIComponent(pathId)}`);
+        return {showAdmin: false, articleId: pathId, category: 'home', query: ''};
+      }
+    } catch {
+      // Ignore malformed URI component
+    }
+  }
   const raw = window.location.hash || '';
   if (raw === '#admin' || raw === '#/admin') {
     return {showAdmin: true, articleId: null, category: 'home', query: ''};
@@ -908,9 +920,14 @@ export default function App() {
             </button>
           </div>
 
-          {/* Footer Socials + Copyright */}
+          {/* Footer Socials */}
           <div className="flex flex-col items-center gap-1.5 sm:items-end">
             <SocialLinks size="sm" />
+          </div>
+        </div>
+        <div className="border-t border-white/15 bg-[#082E52]">
+          <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-1.5 px-4 py-2.5 text-center sm:flex-row sm:px-6 sm:text-left">
+            <p className="text-xs font-medium text-slate-100">এডিটর ইন চিফ: টি এম আহমেদ কায়সার</p>
             <p className="text-[11px] text-slate-200">© ২০২৬ পূর্বাভাস। সর্বস্বত্ব সংরক্ষিত</p>
           </div>
         </div>

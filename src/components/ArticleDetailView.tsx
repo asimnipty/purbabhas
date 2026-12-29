@@ -80,8 +80,11 @@ export function ArticleDetailView({
   }, [articleId]);
 
   const handleShare = () => {
-    const url = window.location.href;
-    navigator.clipboard?.writeText(url).catch(() => {});
+    const shareUrl =
+      article && !window.location.hostname.endsWith('github.io')
+        ? `${window.location.origin}/news/${encodeURIComponent(article.id)}`
+        : window.location.href;
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

@@ -1,6 +1,8 @@
 import {useEffect, useState, type ChangeEvent, type FormEvent} from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   ImagePlus,
   KeyRound,
@@ -146,6 +148,7 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
   const [feedback, setFeedback] = useState<{type: 'ok' | 'err'; text: string} | null>(null);
 
   useEffect(() => {
@@ -390,6 +393,56 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
       loadAdminData(authToken);
     } catch {
       showToast('err', 'সংবাদ মোছার সময় সমস্যা হয়েছে।');
+    }
+  };
+
+  const handleMoveArticle = async (id: string, direction: 'up' | 'down') => {
+    if (!authToken || reordering) return;
+
+    const visibleIdx = filteredArticles.findIndex((a) => a.id === id);
+    if (visibleIdx === -1) return;
+    const neighborVisibleIdx = direction === 'up' ? visibleIdx - 1 : visibleIdx + 1;
+    if (neighborVisibleIdx < 0 || neighborVisibleIdx >= filteredArticles.length) return;
+
+    const neighborId = filteredArticles[neighborVisibleIdx].id;
+    const idxA = articles.findIndex((a) => a.id === id);
+    const idxB = articles.findIndex((a) => a.id === neighborId);
+    if (idxA === -1 || idxB === -1) return;
+
+    const previous = articles;
+    const next = [...articles];
+    [next[idxA], next[idxB]] = [next[idxB], next[idxA]];
+
+    setReordering(true);
+    setArticles(next);
+    setFeedback(null);
+
+    try {
+      const res = await fetch('./api/admin/articles/reorder', {
+        method: 'PUT',
+        headers: authHeaders(authToken),
+        body: JSON.stringify({orderedIds: next.map((a) => a.id)}),
+      });
+      if (res.status === 401) {
+        setArticles(previous);
+        setAuthToken(null);
+        setAuthError('সেশনের মেয়াদ শেষ হয়েছে। আবার লগইন করুন।');
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setArticles(previous);
+        showToast('err', data.error || 'সংবাদের ক্রম পরিবর্তন করা যায়নি।');
+        return;
+      }
+      setArticles(data.articles || next);
+      showToast('ok', 'সংবাদের ক্রম সংরক্ষণ হয়েছে।');
+      onDataChanged();
+    } catch {
+      setArticles(previous);
+      showToast('err', 'সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।');
+    } finally {
+      setReordering(false);
     }
   };
 
@@ -1022,10 +1075,15 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
               </select>
             </div>
 
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <p>তীর চিহ্ন (↑ / ↓) দিয়ে সংবাদের ক্রম সাজান — ডান পাশের প্রধান তালিকা, সর্বশেষ সংবাদ ও বিভাগীয় লিড এই ক্রমেই দেখাবে।</p>
+            </div>
+
             <div className="overflow-x-auto border border-slate-200">
               <table className="w-full border-collapse text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
+                    <th className="w-24 px-3 py-2.5 text-center">ক্রম</th>
                     <th className="px-3.5 py-2.5">শিরোনাম</th>
                     <th className="px-3.5 py-2.5">বিভাগ</th>
                     <th className="px-3.5 py-2.5">অবস্থান</th>
@@ -1035,12 +1093,12 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
                 <tbody className="divide-y divide-slate-200">
                   {filteredArticles.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
+                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">
                         কোনো সংবাদ পাওয়া যায়নি।
                       </td>
                     </tr>
                   ) : (
-                    filteredArticles.map((item) => {
+                    filteredArticles.map((item, visibleIndex) => {
                       const placements = [
                         item.isHero ? 'প্রচ্ছদ লিড' : null,
                         item.isSecondaryLead ? 'প্রধান তালিকা' : null,
@@ -1048,9 +1106,39 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
                       ]
                         .filter(Boolean)
                         .join(' · ');
+                      const globalPos = articles.findIndex((a) => a.id === item.id) + 1;
+                      const canMoveUp = visibleIndex > 0 && !reordering;
+                      const canMoveDown = visibleIndex < filteredArticles.length - 1 && !reordering;
 
                       return (
                         <tr key={item.id} className="hover:bg-slate-50/70">
+                          <td className="whitespace-nowrap px-2 py-2.5 text-center">
+                            <div className="inline-flex items-center gap-1">
+                              <span className="w-5 text-xs font-semibold text-slate-500 tabular-nums">
+                                {globalPos}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!canMoveUp}
+                                onClick={() => handleMoveArticle(item.id, 'up')}
+                                title="উপরে নিন"
+                                aria-label={`${item.title} উপরে নিন`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-300 bg-white text-slate-700 transition-colors hover:border-[#0B3B68] hover:bg-slate-100 hover:text-[#0B3B68] disabled:cursor-not-allowed disabled:opacity-35"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canMoveDown}
+                                onClick={() => handleMoveArticle(item.id, 'down')}
+                                title="নিচে নিন"
+                                aria-label={`${item.title} নিচে নিন`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-300 bg-white text-slate-700 transition-colors hover:border-[#0B3B68] hover:bg-slate-100 hover:text-[#0B3B68] disabled:cursor-not-allowed disabled:opacity-35"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
                           <td className="px-3.5 py-2.5">
                             <p className="font-editorial font-semibold text-slate-900">{item.title}</p>
                             <p className="mt-0.5 text-xs text-slate-500">

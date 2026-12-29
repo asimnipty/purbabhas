@@ -633,6 +633,37 @@ async function createServer() {
     res.status(201).json({article, articles: ARTICLES_STORE});
   });
 
+  app.put('/api/admin/articles/reorder', requireAdmin, (req, res) => {
+    const rawIds = req.body?.orderedIds;
+    if (!Array.isArray(rawIds) || rawIds.length !== ARTICLES_STORE.length) {
+      res.status(400).json({error: 'সংবাদের ক্রম তালিকাটি সঠিক নয়।'});
+      return;
+    }
+
+    const byId = new Map<string, NewsArticle>(ARTICLES_STORE.map((a) => [a.id, a]));
+    const seen = new Set<string>();
+    const reordered: NewsArticle[] = [];
+
+    for (const rawId of rawIds) {
+      if (typeof rawId !== 'string' || seen.has(rawId) || !byId.has(rawId)) {
+        res.status(400).json({error: 'সংবাদের ক্রম তালিকায় অবৈধ বা পুনরাবৃত্ত আইডি রয়েছে।'});
+        return;
+      }
+      seen.add(rawId);
+      reordered.push(byId.get(rawId)!);
+    }
+
+    try {
+      saveArticlesStore(reordered);
+      ARTICLES_STORE = reordered;
+    } catch (err) {
+      console.error('Failed to reorder articles:', err);
+      res.status(500).json({error: 'সংবাদের ক্রম সংরক্ষণ করা যায়নি।'});
+      return;
+    }
+    res.json({articles: ARTICLES_STORE});
+  });
+
   app.put('/api/admin/articles/:id', requireAdmin, (req, res) => {
     const idx = ARTICLES_STORE.findIndex((a) => a.id === req.params.id);
     if (idx === -1) {
@@ -781,19 +812,252 @@ async function createServer() {
     });
     app.use(vite.middlewares);
   } else {
+    const DEFAULT_OG_TITLE = 'পূর্বাভাস — দেশ ও বিশ্ব বৃত্তান্ত মুহূর্তে মুহূর্তে';
+    const DEFAULT_OG_DESCRIPTION =
+      'পূর্বাভাস — দেশ ও বিশ্ব বৃত্তান্ত মুহূর্তে মুহূর্তে। বাংলাদেশের আধুনিক অনলাইন সংবাদ পোর্টাল। দেশ, আন্তর্জাতিক, অর্থনীতি, খেলাধুলা, বিনোদন, সাহিত্য ও প্রযুক্তির সর্বশেষ খবর পড়ুন।';
+    const DEFAULT_OG_IMAGE_PATH = '/src/assets/images/hero_parliament_1797608238208.jpg';
+
+    const escapeHtmlAttr = (value: string): string =>
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const getRequestOrigin = (req: Request): string => {
+      const configured = (process.env.APP_URL || '').trim();
+      if (configured) {
+        try {
+          const parsed = new URL(configured);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.origin;
+          }
+        } catch {
+          // Ignore malformed APP_URL and fall through to request headers
+        }
+      }
+      const forwardedProto = (req.headers['x-forwarded-proto'] as string | undefined)
+        ?.split(',')[0]
+        ?.trim()
+        .toLowerCase();
+      const proto = forwardedProto === 'https' || forwardedProto === 'http' ? forwardedProto : req.protocol === 'https' ? 'https' : 'http';
+      const rawHost = (req.get('host') || '').trim();
+      if (rawHost && /^[a-zA-Z0-9.:-]+$/.test(rawHost)) {
+        return `${proto}://${rawHost}`;
+      }
+      return 'https://purbabhas.com';
+    };
+
+    const resolveShareImage = (origin: string, rawImageUrl?: string): {url: string; isDefault: boolean} => {
+      const fallback = `${origin}${DEFAULT_OG_IMAGE_PATH}`;
+      if (!rawImageUrl || typeof rawImageUrl !== 'string') {
+        return {url: fallback, isDefault: true};
+      }
+      const trimmed = rawImageUrl.trim();
+      if (!trimmed || /^(?:javascript|data|vbscript):/i.test(trimmed)) {
+        return {url: fallback, isDefault: true};
+      }
+      if (/^https?:\/\//i.test(trimmed)) {
+        try {
+          const parsed = new URL(trimmed);
+          return {url: parsed.href, isDefault: false};
+        } catch {
+          return {url: fallback, isDefault: true};
+        }
+      }
+      if (trimmed.startsWith('//')) {
+        return {url: fallback, isDefault: true};
+      }
+      const normalizedPath = trimmed.startsWith('./')
+        ? trimmed.slice(1)
+        : trimmed.startsWith('/')
+          ? trimmed
+          : `/${trimmed}`;
+      const isDefault = normalizedPath === DEFAULT_OG_IMAGE_PATH;
+      return {url: `${origin}${normalizedPath}`, isDefault};
+    };
+
+    const injectMetaTags = (
+      html: string,
+      meta: {
+        title: string;
+        description: string;
+        url: string;
+        imageUrl: string;
+        imageIsDefault: boolean;
+        imageAlt: string;
+        type: 'website' | 'article';
+      },
+      rewriteRelativeAssets: boolean
+    ): string => {
+      const safeTitle = escapeHtmlAttr(meta.title);
+      const safeDesc = escapeHtmlAttr(meta.description);
+      const safeUrl = escapeHtmlAttr(meta.url);
+      const safeImg = escapeHtmlAttr(meta.imageUrl);
+      const safeAlt = escapeHtmlAttr(meta.imageAlt);
+
+      let out = html;
+      out = out.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${safeTitle}</title>`);
+      out = out.replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta name="description" content="${safeDesc}" />`
+      );
+      out = out.replace(
+        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+        () => `<link rel="canonical" href="${safeUrl}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:type" content="${meta.type}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:url" content="${safeUrl}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:title" content="${safeTitle}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:description" content="${safeDesc}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:image" content="${safeImg}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:image:secure_url" content="${safeImg}" />`
+      );
+      out = out.replace(
+        /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta property="og:image:alt" content="${safeAlt}" />`
+      );
+      out = out.replace(
+        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta name="twitter:title" content="${safeTitle}" />`
+      );
+      out = out.replace(
+        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta name="twitter:description" content="${safeDesc}" />`
+      );
+      out = out.replace(
+        /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta name="twitter:image" content="${safeImg}" />`
+      );
+      out = out.replace(
+        /<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/i,
+        () => `<meta name="twitter:image:alt" content="${safeAlt}" />`
+      );
+
+      if (!meta.imageIsDefault) {
+        out = out.replace(/\s*<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>/i, '');
+        out = out.replace(/\s*<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>/i, '');
+      }
+
+      if (rewriteRelativeAssets) {
+        out = out.replace(/\b(src|href)="\.\/(assets|src\/assets|uploads)\//g, '$1="/$2/');
+      }
+      return out;
+    };
+
+    const readDistIndex = (): string | null => {
+      const indexFile = path.join(distPath, 'index.html');
+      if (!fs.existsSync(indexFile)) {
+        return null;
+      }
+      return fs.readFileSync(indexFile, 'utf8');
+    };
+
+    const sendDefaultHtml = (req: Request, res: Response): void => {
+      const template = readDistIndex();
+      if (!template) {
+        res.status(404).send('Build not found. Run "npm run build" first.');
+        return;
+      }
+      const origin = getRequestOrigin(req);
+      const hero = buildPortalPayload(ARTICLES_STORE).heroArticle;
+      const img = resolveShareImage(origin, hero?.imageUrl);
+      const html = injectMetaTags(
+        template,
+        {
+          title: DEFAULT_OG_TITLE,
+          description: DEFAULT_OG_DESCRIPTION,
+          url: `${origin}/`,
+          imageUrl: img.url,
+          imageIsDefault: img.isDefault,
+          imageAlt: hero?.title || DEFAULT_OG_TITLE,
+          type: 'website',
+        },
+        false
+      );
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(html);
+    };
+
     app.use(
       express.static(distPath, {
         maxAge: '1h',
-        index: 'index.html',
+        index: false,
       })
     );
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
+
+    app.get('/news/:id', (req, res) => {
+      const template = readDistIndex();
+      if (!template) {
         res.status(404).send('Build not found. Run "npm run build" first.');
+        return;
       }
+      const origin = getRequestOrigin(req);
+      const found = findArticleWithRelated(req.params.id, ARTICLES_STORE);
+      if (!found) {
+        const hero = buildPortalPayload(ARTICLES_STORE).heroArticle;
+        const img = resolveShareImage(origin, hero?.imageUrl);
+        const html = injectMetaTags(
+          template,
+          {
+            title: DEFAULT_OG_TITLE,
+            description: DEFAULT_OG_DESCRIPTION,
+            url: `${origin}/`,
+            imageUrl: img.url,
+            imageIsDefault: img.isDefault,
+            imageAlt: hero?.title || DEFAULT_OG_TITLE,
+            type: 'website',
+          },
+          true
+        );
+        res.setHeader('Cache-Control', 'no-cache');
+        res.type('html').send(html);
+        return;
+      }
+
+      const {article} = found;
+      const img = resolveShareImage(origin, article.imageUrl);
+      const description = (article.deck || article.body?.[0] || DEFAULT_OG_DESCRIPTION)
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 220);
+      const html = injectMetaTags(
+        template,
+        {
+          title: `${article.title} | পূর্বাভাস`,
+          description,
+          url: `${origin}/news/${encodeURIComponent(article.id)}`,
+          imageUrl: img.url,
+          imageIsDefault: img.isDefault,
+          imageAlt: article.title,
+          type: 'article',
+        },
+        true
+      );
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(html);
+    });
+
+    app.get('*', (req, res) => {
+      sendDefaultHtml(req, res);
     });
   }
 
