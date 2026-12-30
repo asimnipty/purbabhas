@@ -41,6 +41,7 @@ export interface NewsArticle {
   isLatest?: boolean;
   videoDuration?: string;
   videoSummary?: string;
+  youtubeUrl?: string;
   highlights?: string[];
   body: string[];
 }

@@ -1,5 +1,5 @@
 import {useEffect, useState, type FormEvent} from 'react';
-import {ArrowRight, Bookmark, Clock, Home, Search, X} from 'lucide-react';
+import {ArrowRight, Bookmark, Home, Search, X} from 'lucide-react';
 import {buildPortalPayload, filterArticlesList} from './data/newsData';
 import type {NewsArticle, NewsCategoryId, PortalResponse} from './types/news';
 import {EditorialVisual} from './components/EditorialVisual';
@@ -46,6 +46,64 @@ function SectionHeaderTab({title, colorClass, onMore}: SectionHeaderTabProps) {
         >
           <span>আরও</span>
           <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function getSecondaryCategoryArticle(
+  allArticles: NewsArticle[],
+  category: NewsArticle['category'],
+  leadId: string,
+  heroId: string
+): NewsArticle | null {
+  return (
+    allArticles.find((a) => a.category === category && a.id !== leadId && a.id !== heroId) ||
+    allArticles.find((a) => a.category === category && a.id !== leadId) ||
+    null
+  );
+}
+
+interface CategoryLeadCardProps {
+  lead: NewsArticle;
+  secondary: NewsArticle | null;
+  hoverTextClass: string;
+  bulletColorClass: string;
+  onOpenArticle: (id: string) => void;
+}
+
+function CategoryLeadCard({
+  lead,
+  secondary,
+  hoverTextClass,
+  bulletColorClass,
+  onOpenArticle,
+}: CategoryLeadCardProps) {
+  return (
+    <div className="flex flex-1 flex-col overflow-hidden border border-slate-200 bg-white transition-shadow hover:shadow-sm">
+      <button
+        type="button"
+        onClick={() => onOpenArticle(lead.id)}
+        className="group flex flex-col text-left"
+      >
+        <EditorialVisual article={lead} aspectClass="aspect-[16/10]" />
+        <div className="p-3">
+          <h3 className={`font-editorial text-[17px] font-bold leading-snug text-slate-900 ${hoverTextClass}`}>
+            {lead.title}
+          </h3>
+        </div>
+      </button>
+      {secondary && (
+        <button
+          type="button"
+          onClick={() => onOpenArticle(secondary.id)}
+          className="group flex flex-1 items-start gap-2 border-t border-slate-200 px-3 py-2.5 text-left transition-colors hover:bg-slate-50"
+        >
+          <span className={`mt-2 h-1.5 w-1.5 shrink-0 ${bulletColorClass}`} aria-hidden="true" />
+          <p className={`font-editorial text-[15px] font-semibold leading-snug text-slate-800 ${hoverTextClass}`}>
+            {secondary.title}
+          </p>
         </button>
       )}
     </div>
@@ -553,19 +611,11 @@ export default function App() {
                       aspectClass="aspect-[16/10]"
                       showPlayButton={item.category === 'video'}
                     />
-                    <div className="flex flex-1 flex-col justify-between p-3.5">
-                      <div>
-                        <h2 className="font-editorial text-lg font-bold leading-snug text-slate-900 group-hover:text-[#0B3B68]">
-                          {item.title}
-                        </h2>
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">{item.deck}</p>
-                      </div>
-                      <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{item.publishedAgo}</span>
-                        <span aria-hidden="true">|</span>
-                        <span>{item.subTag}</span>
-                      </p>
+                    <div className="flex flex-1 flex-col p-3.5">
+                      <h2 className="font-editorial text-lg font-bold leading-snug text-slate-900 group-hover:text-[#0B3B68]">
+                        {item.title}
+                      </h2>
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">{item.deck}</p>
                     </div>
                   </button>
                 ))}
@@ -593,12 +643,6 @@ export default function App() {
                   <h1 className="font-editorial text-2xl font-bold leading-snug text-white drop-shadow-xs sm:text-3xl">
                     {portal.heroArticle.title}
                   </h1>
-                  <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-slate-200">
-                    <Clock className="h-3.5 w-3.5 text-slate-300" />
-                    <span>{portal.heroArticle.publishedAgo}</span>
-                    <span aria-hidden="true">|</span>
-                    <span>{portal.heroArticle.subTag}</span>
-                  </p>
                 </div>
               </button>
 
@@ -618,12 +662,6 @@ export default function App() {
                       <h2 className="font-editorial text-base font-bold leading-snug text-slate-900 group-hover:text-[#0B3B68] sm:text-[17px]">
                         {item.title}
                       </h2>
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                        <Clock className="h-3 w-3 text-slate-400" />
-                        <span>{item.publishedAgo}</span>
-                        <span aria-hidden="true">|</span>
-                        <span>{item.subTag}</span>
-                      </p>
                     </div>
                   </button>
                 ))}
@@ -639,24 +677,18 @@ export default function App() {
                   colorClass="bg-[#0D4C84]"
                   onMore={() => handleSelectCategory('bangladesh')}
                 />
-                <button
-                  type="button"
-                  onClick={() => handleOpenArticle(portal.bangladeshLead.id)}
-                  className="group flex flex-1 flex-col border border-slate-200 bg-white text-left transition-shadow hover:shadow-sm"
-                >
-                  <EditorialVisual article={portal.bangladeshLead} aspectClass="aspect-[16/10]" />
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3 className="font-editorial text-[17px] font-bold leading-snug text-slate-900 group-hover:text-[#0D4C84]">
-                      {portal.bangladeshLead.title}
-                    </h3>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      <span>{portal.bangladeshLead.publishedAgo}</span>
-                      <span aria-hidden="true">|</span>
-                      <span>{portal.bangladeshLead.subTag}</span>
-                    </p>
-                  </div>
-                </button>
+                <CategoryLeadCard
+                  lead={portal.bangladeshLead}
+                  secondary={getSecondaryCategoryArticle(
+                    portal.allArticles,
+                    'bangladesh',
+                    portal.bangladeshLead.id,
+                    portal.heroArticle.id
+                  )}
+                  hoverTextClass="group-hover:text-[#0D4C84]"
+                  bulletColorClass="bg-[#0D4C84]"
+                  onOpenArticle={handleOpenArticle}
+                />
               </div>
 
               {/* Col 2: International */}
@@ -666,24 +698,18 @@ export default function App() {
                   colorClass="bg-[#1F6B3B]"
                   onMore={() => handleSelectCategory('international')}
                 />
-                <button
-                  type="button"
-                  onClick={() => handleOpenArticle(portal.internationalLead.id)}
-                  className="group flex flex-1 flex-col border border-slate-200 bg-white text-left transition-shadow hover:shadow-sm"
-                >
-                  <EditorialVisual article={portal.internationalLead} aspectClass="aspect-[16/10]" />
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3 className="font-editorial text-[17px] font-bold leading-snug text-slate-900 group-hover:text-[#1F6B3B]">
-                      {portal.internationalLead.title}
-                    </h3>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      <span>{portal.internationalLead.publishedAgo}</span>
-                      <span aria-hidden="true">|</span>
-                      <span>{portal.internationalLead.subTag}</span>
-                    </p>
-                  </div>
-                </button>
+                <CategoryLeadCard
+                  lead={portal.internationalLead}
+                  secondary={getSecondaryCategoryArticle(
+                    portal.allArticles,
+                    'international',
+                    portal.internationalLead.id,
+                    portal.heroArticle.id
+                  )}
+                  hoverTextClass="group-hover:text-[#1F6B3B]"
+                  bulletColorClass="bg-[#1F6B3B]"
+                  onOpenArticle={handleOpenArticle}
+                />
               </div>
 
               {/* Col 3: Video */}
@@ -726,7 +752,6 @@ export default function App() {
                         <p className="text-[14px] font-semibold leading-snug text-slate-900 group-hover:text-[#B91C1C]">
                           {item.title}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">· {item.publishedAgo}</p>
                       </div>
                     </button>
                   ))}
@@ -743,22 +768,18 @@ export default function App() {
                   colorClass="bg-[#0D4C84]"
                   onMore={() => handleSelectCategory('sports')}
                 />
-                <button
-                  type="button"
-                  onClick={() => handleOpenArticle(portal.sportsLead.id)}
-                  className="group flex flex-1 flex-col border border-slate-200 bg-white text-left transition-shadow hover:shadow-sm"
-                >
-                  <EditorialVisual article={portal.sportsLead} aspectClass="aspect-[16/10]" />
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3 className="font-editorial text-[17px] font-bold leading-snug text-slate-900 group-hover:text-[#0D4C84]">
-                      {portal.sportsLead.title}
-                    </h3>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      <span>{portal.sportsLead.publishedAgo}</span>
-                    </p>
-                  </div>
-                </button>
+                <CategoryLeadCard
+                  lead={portal.sportsLead}
+                  secondary={getSecondaryCategoryArticle(
+                    portal.allArticles,
+                    'sports',
+                    portal.sportsLead.id,
+                    portal.heroArticle.id
+                  )}
+                  hoverTextClass="group-hover:text-[#0D4C84]"
+                  bulletColorClass="bg-[#0D4C84]"
+                  onOpenArticle={handleOpenArticle}
+                />
               </div>
 
               {/* Col 2: Entertainment */}
@@ -768,22 +789,18 @@ export default function App() {
                   colorClass="bg-[#1F6B3B]"
                   onMore={() => handleSelectCategory('entertainment')}
                 />
-                <button
-                  type="button"
-                  onClick={() => handleOpenArticle(portal.entertainmentLead.id)}
-                  className="group flex flex-1 flex-col border border-slate-200 bg-white text-left transition-shadow hover:shadow-sm"
-                >
-                  <EditorialVisual article={portal.entertainmentLead} aspectClass="aspect-[16/10]" />
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3 className="font-editorial text-[17px] font-bold leading-snug text-slate-900 group-hover:text-[#1F6B3B]">
-                      {portal.entertainmentLead.title}
-                    </h3>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      <span>{portal.entertainmentLead.publishedAgo}</span>
-                    </p>
-                  </div>
-                </button>
+                <CategoryLeadCard
+                  lead={portal.entertainmentLead}
+                  secondary={getSecondaryCategoryArticle(
+                    portal.allArticles,
+                    'entertainment',
+                    portal.entertainmentLead.id,
+                    portal.heroArticle.id
+                  )}
+                  hoverTextClass="group-hover:text-[#1F6B3B]"
+                  bulletColorClass="bg-[#1F6B3B]"
+                  onOpenArticle={handleOpenArticle}
+                />
               </div>
 
               {/* Col 3: Literature */}
@@ -793,22 +810,18 @@ export default function App() {
                   colorClass="bg-[#A86416]"
                   onMore={() => handleSelectCategory('literature')}
                 />
-                <button
-                  type="button"
-                  onClick={() => handleOpenArticle(portal.literatureLead.id)}
-                  className="group flex flex-1 flex-col border border-slate-200 bg-white text-left transition-shadow hover:shadow-sm"
-                >
-                  <EditorialVisual article={portal.literatureLead} aspectClass="aspect-[16/10]" />
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3 className="font-editorial text-[17px] font-bold leading-snug text-slate-900 group-hover:text-[#A86416]">
-                      {portal.literatureLead.title}
-                    </h3>
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      <span>{portal.literatureLead.publishedAgo}</span>
-                    </p>
-                  </div>
-                </button>
+                <CategoryLeadCard
+                  lead={portal.literatureLead}
+                  secondary={getSecondaryCategoryArticle(
+                    portal.allArticles,
+                    'literature',
+                    portal.literatureLead.id,
+                    portal.heroArticle.id
+                  )}
+                  hoverTextClass="group-hover:text-[#A86416]"
+                  bulletColorClass="bg-[#A86416]"
+                  onOpenArticle={handleOpenArticle}
+                />
               </div>
 
               {/* Col 4: Opinion */}
@@ -927,7 +940,7 @@ export default function App() {
         </div>
         <div className="border-t border-white/15 bg-[#082E52]">
           <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-1.5 px-4 py-2.5 text-center sm:flex-row sm:px-6 sm:text-left">
-            <p className="text-xs font-medium text-slate-100">এডিটর ইন চিফ: টি এম আহমেদ কায়সার</p>
+            <p className="text-xs font-medium text-slate-100">উপদেষ্টা সম্পাদক: আহমেদ কায়সার</p>
             <p className="text-[11px] text-slate-200">© ২০২৬ পূর্বাভাস। সর্বস্বত্ব সংরক্ষিত</p>
           </div>
         </div>

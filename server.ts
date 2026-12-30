@@ -12,6 +12,7 @@ import {
   findArticleWithRelated,
 } from './src/data/newsData.ts';
 import type {ArticleComment, NewsArticle, NewsCategoryId} from './src/types/news.ts';
+import {extractYouTubeId, getYouTubeThumbnailUrl} from './src/utils/youtube.ts';
 
 function resolveAppRoot(): string {
   if (typeof __dirname !== 'undefined') {
@@ -321,14 +322,29 @@ function validateArticlePayload(input: Record<string, unknown>, existingId?: str
           .slice(0, 10)
       : [];
 
+  const rawYoutube = typeof input.youtubeUrl === 'string' ? input.youtubeUrl.trim() : '';
+  let youtubeUrl: string | undefined;
+  let youtubeThumb: string | undefined;
+  if (rawYoutube) {
+    const ytId = extractYouTubeId(rawYoutube);
+    if (!ytId) {
+      return {error: 'YouTube ভিডিওর লিংকটি বৈধ নয় (যেমন: https://www.youtube.com/watch?v=... বা https://youtu.be/...)।'};
+    }
+    youtubeUrl = `https://www.youtube.com/watch?v=${ytId}`;
+    youtubeThumb = getYouTubeThumbnailUrl(ytId) || undefined;
+  }
+
   const rawImage = typeof input.imageUrl === 'string' ? input.imageUrl.trim() : '';
   let imageUrl: string | undefined;
-  if (rawImage) {
+  const isAutoYtThumb = /^https:\/\/img\.youtube\.com\/vi\/[a-zA-Z0-9_-]{11}\//.test(rawImage);
+  if (rawImage && !(youtubeThumb && isAutoYtThumb)) {
     const safeUrl = sanitizeImageUrl(rawImage);
     if (!safeUrl) {
       return {error: 'ছবির লিংকটি বৈধ নয় (শুধুমাত্র http/https অথবা আপলোড করা ছবি)।'};
     }
     imageUrl = safeUrl;
+  } else if (youtubeThumb) {
+    imageUrl = youtubeThumb;
   }
 
   const rawVisualType = typeof input.visualType === 'string' ? input.visualType : '';
@@ -381,6 +397,7 @@ function validateArticlePayload(input: Record<string, unknown>, existingId?: str
   const videoSummary = sanitizeText(input.videoSummary, 600);
   if (videoDuration) article.videoDuration = videoDuration;
   if (videoSummary) article.videoSummary = videoSummary;
+  if (youtubeUrl) article.youtubeUrl = youtubeUrl;
 
   return {article};
 }

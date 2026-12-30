@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {Play} from 'lucide-react';
 import type {NewsArticle} from '../types/news';
+import {getYouTubeThumbnailUrl} from '../utils/youtube';
 
 interface EditorialVisualProps {
   article: NewsArticle;
@@ -16,17 +17,31 @@ export function EditorialVisual({
   showPlayButton = false,
 }: EditorialVisualProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const youtubeThumb = getYouTubeThumbnailUrl(article.youtubeUrl);
+  const imageSrc = article.imageUrl || youtubeThumb;
 
-  if (article.imageUrl && !imgFailed) {
+  if (imageSrc && !imgFailed) {
     return (
-      <div className={`relative overflow-hidden bg-slate-200 ${aspectClass} ${className}`}>
+      <div className={`relative overflow-hidden bg-slate-900 ${aspectClass} ${className}`}>
         <img
-          src={article.imageUrl}
+          src={imageSrc}
           alt={article.title}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
+        {showPlayButton && (
+          <>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-2.5 pt-8">
+              <p className="font-editorial text-base font-bold text-white">{article.title}</p>
+            </div>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-red-600/90 text-white shadow-lg transition-transform duration-200 group-hover:scale-110">
+                <Play className="ml-0.5 h-5 w-5 fill-white" />
+              </span>
+            </div>
+          </>
+        )}
       </div>
     );
   }

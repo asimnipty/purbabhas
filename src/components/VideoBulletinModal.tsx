@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Pause, Play, Volume2, VolumeX, X} from 'lucide-react';
 import type {NewsArticle} from '../types/news';
+import {getYouTubeEmbedUrl} from '../utils/youtube';
 import {EditorialVisual} from './EditorialVisual';
 
 interface VideoBulletinModalProps {
@@ -13,14 +14,15 @@ export function VideoBulletinModal({article, onClose, onReadFull}: VideoBulletin
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(false);
   const [progress, setProgress] = useState(18);
+  const embedUrl = getYouTubeEmbedUrl(article?.youtubeUrl, true);
 
   useEffect(() => {
-    if (!article || !playing) return;
+    if (!article || !playing || embedUrl) return;
     const timer = window.setInterval(() => {
       setProgress((prev) => (prev >= 100 ? 0 : prev + 1));
     }, 650);
     return () => window.clearInterval(timer);
-  }, [article, playing]);
+  }, [article, playing, embedUrl]);
 
   if (!article) return null;
 
@@ -36,11 +38,7 @@ export function VideoBulletinModal({article, onClose, onReadFull}: VideoBulletin
       <div className="w-full max-w-3xl overflow-hidden rounded-md bg-white shadow-2xl">
         <div className="flex items-center justify-between bg-[#4B267A] px-4 py-3 text-white">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold">পূর্বাভাস ভিডিও বুলেটিন</span>
-            <span aria-hidden="true" className="text-white/50">
-              ·
-            </span>
-            <span className="text-xs text-purple-100">{article.publishedAgo}</span>
+            <span className="text-sm font-bold">পূর্বাভাস ভিডিও</span>
           </div>
           <button
             type="button"
@@ -53,49 +51,63 @@ export function VideoBulletinModal({article, onClose, onReadFull}: VideoBulletin
         </div>
 
         <div className="relative bg-slate-950">
-          <EditorialVisual article={article} aspectClass="aspect-[16/9]" />
-
-          {/* Interactive Broadcast Lower-Third & Controls */}
-          <div className="bg-slate-900 px-4 py-3 text-white">
-            <div className="mb-2 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setPlaying((p) => !p)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-900 transition-transform hover:scale-105"
-                aria-label={playing ? 'বিরতি' : 'চালান'}
-              >
-                {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
-              </button>
-
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={progress}
-                onChange={(e) => setProgress(Number(e.target.value))}
-                className="h-1.5 flex-1 cursor-pointer accent-[#A855F7]"
-                aria-label="ভিডিও সময়রেখা"
+          {embedUrl ? (
+            <div className="aspect-[16/9] w-full bg-black">
+              <iframe
+                src={embedUrl}
+                title={article.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                className="h-full w-full border-0"
               />
-
-              <span className="text-xs tabular-nums text-slate-300">{article.videoDuration || '০৬:২৪'}</span>
-
-              <button
-                type="button"
-                onClick={() => setMuted((m) => !m)}
-                className="rounded p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
-                aria-label={muted ? 'শব্দ চালু করুন' : 'নিঃশব্দ করুন'}
-              >
-                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-              </button>
             </div>
-          </div>
+          ) : (
+            <>
+              <EditorialVisual article={article} aspectClass="aspect-[16/9]" />
+
+              {/* Interactive Broadcast Lower-Third & Controls */}
+              <div className="bg-slate-900 px-4 py-3 text-white">
+                <div className="mb-2 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPlaying((p) => !p)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-900 transition-transform hover:scale-105"
+                    aria-label={playing ? 'বিরতি' : 'চালান'}
+                  >
+                    {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+                  </button>
+
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={progress}
+                    onChange={(e) => setProgress(Number(e.target.value))}
+                    className="h-1.5 flex-1 cursor-pointer accent-[#A855F7]"
+                    aria-label="ভিডিও সময়রেখা"
+                  />
+
+                  <span className="text-xs tabular-nums text-slate-300">{article.videoDuration || '০৬:২৪'}</span>
+
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="rounded p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+                    aria-label={muted ? 'শব্দ চালু করুন' : 'নিঃশব্দ করুন'}
+                  >
+                    {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="p-5">
           <h3 className="font-editorial text-xl font-bold text-slate-900">{article.title}</h3>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{article.videoSummary || article.deck}</p>
 
-          {article.highlights && article.highlights.length > 0 && (
+          {!embedUrl && article.highlights && article.highlights.length > 0 && (
             <div className="mt-4 border-t border-slate-200 pt-3">
               <p className="text-xs font-semibold text-slate-500">বুলেটিন অধ্যায়সমূহ (ক্লিক করে দেখুন)</p>
               <div className="mt-2 space-y-1.5">

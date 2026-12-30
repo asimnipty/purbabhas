@@ -2,6 +2,7 @@ import {useEffect, useState, type FormEvent} from 'react';
 import {ArrowLeft, Bookmark, Check, Clock, MessageSquare, Share2} from 'lucide-react';
 import {DEFAULT_COMMENTS, findArticleWithRelated} from '../data/newsData';
 import type {ArticleComment, NewsArticle} from '../types/news';
+import {getYouTubeEmbedUrl} from '../utils/youtube';
 import {EditorialVisual} from './EditorialVisual';
 
 const COMMENTS_STORAGE_PREFIX = 'purbabhas_comments_v1_';
@@ -271,14 +272,35 @@ export function ArticleDetailView({
             <span>{article.readTimeBn}</span>
           </div>
 
-          {article.visualType !== 'editorial-quote' && (
-            <figure className="mt-5">
-              <EditorialVisual article={article} aspectClass="aspect-[16/9]" className="rounded-sm" />
-              <figcaption className="mt-2 text-xs italic text-slate-500">
-                ছবি ও প্রচ্ছদ: পূর্বাভাস আর্কাইভ — {article.title}
-              </figcaption>
-            </figure>
-          )}
+          {article.visualType !== 'editorial-quote' && (() => {
+            const embedUrl = getYouTubeEmbedUrl(article.youtubeUrl);
+            if (embedUrl) {
+              return (
+                <figure className="mt-5">
+                  <div className="aspect-[16/9] w-full overflow-hidden rounded-sm bg-black">
+                    <iframe
+                      src={embedUrl}
+                      title={article.title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      className="h-full w-full border-0"
+                    />
+                  </div>
+                  <figcaption className="mt-2 text-xs italic text-slate-500">
+                    ভিডিও: পূর্বাভাস ইউটিউব — {article.title}
+                  </figcaption>
+                </figure>
+              );
+            }
+            return (
+              <figure className="mt-5">
+                <EditorialVisual article={article} aspectClass="aspect-[16/9]" className="rounded-sm" />
+                <figcaption className="mt-2 text-xs italic text-slate-500">
+                  ছবি ও প্রচ্ছদ: পূর্বাভাস আর্কাইভ — {article.title}
+                </figcaption>
+              </figure>
+            );
+          })()}
 
           {article.highlights && article.highlights.length > 0 && (
             <div className="mt-6 rounded border border-slate-200 bg-[#F8FAFC] p-4">
@@ -391,9 +413,6 @@ export function ArticleDetailView({
                   <div className="min-w-0 flex-1">
                     <p className="font-editorial text-sm font-semibold leading-snug text-slate-900 group-hover:text-[#0B3B68]">
                       {item.title}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.publishedAgo} · {item.categoryLabel}
                     </p>
                   </div>
                 </button>

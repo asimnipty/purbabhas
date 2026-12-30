@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type {ArticleComment, NewsArticle, NewsCategoryId} from '../types/news';
+import {getYouTubeThumbnailUrl} from '../utils/youtube';
 
 interface AdminPanelProps {
   onBack: () => void;
@@ -70,6 +71,7 @@ interface EditorState {
   quoteRole: string;
   videoDuration: string;
   videoSummary: string;
+  youtubeUrl: string;
   isHero: boolean;
   isSecondaryLead: boolean;
   isLatest: boolean;
@@ -93,6 +95,7 @@ function emptyEditor(): EditorState {
     quoteRole: '',
     videoDuration: '',
     videoSummary: '',
+    youtubeUrl: '',
     isHero: false,
     isSecondaryLead: false,
     isLatest: true,
@@ -118,6 +121,7 @@ function articleToEditor(article: NewsArticle): EditorState {
     quoteRole: article.quoteRole || '',
     videoDuration: article.videoDuration || '',
     videoSummary: article.videoSummary || '',
+    youtubeUrl: article.youtubeUrl || '',
     isHero: Boolean(article.isHero),
     isSecondaryLead: Boolean(article.isSecondaryLead),
     isLatest: Boolean(article.isLatest),
@@ -339,6 +343,7 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
       quoteRole: editor.quoteRole,
       videoDuration: editor.videoDuration,
       videoSummary: editor.videoSummary,
+      youtubeUrl: editor.youtubeUrl,
       isHero: editor.isHero,
       isSecondaryLead: editor.isSecondaryLead,
       isLatest: editor.isLatest,
@@ -975,6 +980,49 @@ export function AdminPanel({onBack, onDataChanged}: AdminPanelProps) {
 
               {editor.category === 'video' && (
                 <>
+                  <div className="md:col-span-2 rounded border border-purple-200 bg-purple-50/60 p-4">
+                    <label htmlFor="ed-yturl" className="mb-1 block text-xs font-semibold text-[#4B267A]">
+                      YouTube ভিডিও লিংক (থাম্বনেইল স্বয়ংক্রিয়ভাবে নেবে)
+                    </label>
+                    <input
+                      id="ed-yturl"
+                      type="url"
+                      value={editor.youtubeUrl}
+                      onChange={(e) => setEditor({...editor, youtubeUrl: e.target.value})}
+                      placeholder="https://www.youtube.com/watch?v=... অথবা https://youtu.be/..."
+                      className="w-full rounded border border-purple-200 bg-white px-3 py-2 text-sm focus:border-[#4B267A] focus:outline-none"
+                    />
+                    {(() => {
+                      const ytThumb = getYouTubeThumbnailUrl(editor.youtubeUrl);
+                      if (!editor.youtubeUrl.trim()) {
+                        return (
+                          <p className="mt-1.5 text-xs text-slate-600">
+                            যেকোনো YouTube ভিডিওর লিংক দিলে থাম্বনেইল ও ভিডিও প্লেয়ার স্বয়ংক্রিয়ভাবে দেখানো হবে। আলাদা ছবি আপলোড করার প্রয়োজন নেই।
+                          </p>
+                        );
+                      }
+                      if (!ytThumb) {
+                        return (
+                          <p className="mt-1.5 text-xs text-red-700">
+                            সঠিক YouTube লিংক দিন (যেমন: youtube.com/watch?v=... বা youtu.be/...)
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="mt-2.5 flex items-center gap-3">
+                          <img
+                            src={ytThumb}
+                            alt="YouTube থাম্বনেইল প্রিভিউ"
+                            referrerPolicy="no-referrer"
+                            className="h-16 w-28 rounded border border-purple-200 object-cover"
+                          />
+                          <span className="text-xs font-medium text-emerald-700">
+                            YouTube ভিডিও ও থাম্বনেইল শনাক্ত হয়েছে ✓
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </div>
                   <div>
                     <label htmlFor="ed-vdur" className="mb-1 block text-xs font-semibold text-slate-700">
                       ভিডিওর দৈর্ঘ্য
