@@ -229,6 +229,7 @@ export default function App() {
   const [showAdmin, setShowAdmin] = useState<boolean>(initialRoute.showAdmin);
   const [videoArticle, setVideoArticle] = useState<NewsArticle | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
+  const [showAllMoreNews, setShowAllMoreNews] = useState(false);
 
   const [bookmarks, setBookmarks] = useState<NewsArticle[]>(() => {
     try {
@@ -856,6 +857,132 @@ export default function App() {
                 </button>
               </div>
             </section>
+
+            {/* Row 4: 3-Column Category Grid (অর্থনীতি | শিক্ষা | প্রযুক্তি) */}
+            {(() => {
+              const pickCatPair = (cat: NewsArticle['category']) => {
+                const items = portal.allArticles.filter((a) => a.category === cat);
+                const lead = items.find((a) => a.id !== portal.heroArticle.id) || items[0] || null;
+                const secondary = lead
+                  ? getSecondaryCategoryArticle(portal.allArticles, cat, lead.id, portal.heroArticle.id)
+                  : null;
+                return {lead, secondary};
+              };
+              const econ = pickCatPair('economy');
+              const edu = pickCatPair('education');
+              const tech = pickCatPair('technology');
+
+              if (!econ.lead && !edu.lead && !tech.lead) return null;
+
+              return (
+                <section className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {econ.lead && (
+                    <div className="flex flex-col">
+                      <SectionHeaderTab
+                        title="অর্থনীতি"
+                        colorClass="bg-[#0F766E]"
+                        onMore={() => handleSelectCategory('economy')}
+                      />
+                      <CategoryLeadCard
+                        lead={econ.lead}
+                        secondary={econ.secondary}
+                        hoverTextClass="group-hover:text-[#0F766E]"
+                        bulletColorClass="bg-[#0F766E]"
+                        onOpenArticle={handleOpenArticle}
+                      />
+                    </div>
+                  )}
+
+                  {edu.lead && (
+                    <div className="flex flex-col">
+                      <SectionHeaderTab
+                        title="শিক্ষা"
+                        colorClass="bg-[#1D4ED8]"
+                        onMore={() => handleSelectCategory('education')}
+                      />
+                      <CategoryLeadCard
+                        lead={edu.lead}
+                        secondary={edu.secondary}
+                        hoverTextClass="group-hover:text-[#1D4ED8]"
+                        bulletColorClass="bg-[#1D4ED8]"
+                        onOpenArticle={handleOpenArticle}
+                      />
+                    </div>
+                  )}
+
+                  {tech.lead && (
+                    <div className="flex flex-col sm:col-span-2 lg:col-span-1">
+                      <SectionHeaderTab
+                        title="প্রযুক্তি"
+                        colorClass="bg-[#4338CA]"
+                        onMore={() => handleSelectCategory('technology')}
+                      />
+                      <CategoryLeadCard
+                        lead={tech.lead}
+                        secondary={tech.secondary}
+                        hoverTextClass="group-hover:text-[#4338CA]"
+                        bulletColorClass="bg-[#4338CA]"
+                        onOpenArticle={handleOpenArticle}
+                      />
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
+
+            {/* Row 5: Full-Width Expandable "আরও সংবাদ" 4-Column Grid */}
+            {(() => {
+              const topIds = new Set<string>([
+                portal.heroArticle.id,
+                ...portal.secondaryLeads.map((a) => a.id),
+              ]);
+              const morePool = portal.allArticles.filter((a) => !topIds.has(a.id));
+              if (morePool.length === 0) return null;
+              const visibleMore = showAllMoreNews ? morePool : morePool.slice(0, 8);
+
+              return (
+                <section className="pt-2">
+                  <SectionHeaderTab title="আরও সংবাদ" colorClass="bg-[#0B3B68]" />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {visibleMore.map((item) => (
+                      <button
+                        key={`more-${item.id}`}
+                        type="button"
+                        onClick={() =>
+                          item.category === 'video' ? setVideoArticle(item) : handleOpenArticle(item.id)
+                        }
+                        className="group flex flex-col overflow-hidden border border-slate-200 bg-white text-left transition-shadow hover:shadow-sm"
+                      >
+                        <EditorialVisual
+                          article={item}
+                          aspectClass="aspect-[16/10]"
+                          showPlayButton={item.category === 'video'}
+                        />
+                        <div className="p-3">
+                          <h3 className="font-editorial text-[16px] font-bold leading-snug text-slate-900 group-hover:text-[#0B3B68]">
+                            {item.title}
+                          </h3>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  {morePool.length > 8 && (
+                    <div className="mt-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllMoreNews((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 rounded border border-[#0B3B68] bg-white px-5 py-2 text-xs font-semibold text-[#0B3B68] transition-colors hover:bg-[#0B3B68] hover:text-white"
+                      >
+                        <span>
+                          {showAllMoreNews ? 'কম দেখুন' : 'সব সংবাদ দেখুন'}
+                        </span>
+                        <ArrowRight className={`h-3.5 w-3.5 transition-transform ${showAllMoreNews ? '-rotate-90' : ''}`} />
+                      </button>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
           </div>
         )}
       </main>
